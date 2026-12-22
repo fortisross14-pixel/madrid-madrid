@@ -96,7 +96,7 @@ const metres=(a,b)=>map.distance([a.lat,a.lon],[b.lat,b.lon]);
 function thumb(p,set){const b=el('button',{className:'ph',onclick:()=>view(set,set.indexOf(p))},el('img',{src:p.thumb,alt:'',loading:'lazy'}));b.setAttribute('aria-label',`${p.title}, ${p.date}`);return b}
 
 function drawPins(hit){pins.clearLayers();const groups=[];
- for(const p of here(D[cur])){const g=groups.find(g=>metres(g[0],p)<14);g?g.push(p):groups.push([p])}
+ for(const p of here(D[cur]))if(!p.off){const g=groups.find(g=>metres(g[0],p)<14);g?g.push(p):groups.push([p])}
  for(const g of groups){const near=!g.some(p=>p.exact),c=['pin',near&&'near',hit&&g.includes(hit)&&'hit'].filter(Boolean).join(' ');
   L.marker([g[0].lat,g[0].lon],{icon:L.divIcon({className:'',html:`<div class="${c}"><b>${g.length>1?g.length:''}</b></div>`,iconSize:[34,34],iconAnchor:[17,40]}),title:g[0].title+(near?' (approximate place)':''),alt:g[0].title}).on('click',()=>view(g,0)).addTo(pins)}}
 
@@ -116,9 +116,9 @@ function grid(){const c=$('chips'),g=$('grid');c.replaceChildren();g.replaceChil
 
 async function view(set,i){list=set;at=i;const p=set[i],n=++ask;
  $('v-date').textContent=p.date;$('v-title').textContent=p.title;
- $('v-meta').textContent=[p.guess?'The place is a guess':p.exact?'':'Approximate place',p.credit?'Photo: '+p.credit:'Photographer not stated'].filter(Boolean).join('. ');
+ $('v-meta').textContent=[p.off?'Just outside the map':p.guess?'The place is a guess':p.exact?'':'Approximate place',p.credit?'Photo: '+p.credit:'Photographer not stated'].filter(Boolean).join('. ');
  $('v-cap').textContent=p.cap||'';$('v-cap').hidden=!p.cap;
- $('v-src').href=p.page;$('v-src').textContent=p.site;$('v-prev').hidden=$('v-next').hidden=set.length<2;
+ $('v-src').href=p.page;$('v-src').textContent=p.site;$('v-map').hidden=!!p.off;$('v-prev').hidden=$('v-next').hidden=set.length<2;
  const same=photos.filter(q=>p.exact&&q.exact&&metres(p,q)<20).sort((a,b)=>a.decade-b.decade||a.id.localeCompare(b.id));
  $('v-same').replaceChildren(...(same.length>1?same.map(q=>{const b=el('button',{textContent:q.date,onclick:()=>view(same,same.indexOf(q))});b.setAttribute('aria-current',q===p);return b}):[]));
  const im=el('img',{src:p.thumb,alt:p.title,style:'width:100%;height:100%'});$('v-img').replaceChildren(im);if(!$('viewer').open)$('viewer').showModal();

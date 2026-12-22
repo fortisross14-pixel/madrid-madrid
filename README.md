@@ -12,6 +12,7 @@ this folder (`python3 -m http.server`). It speaks Spanish and English (`lang.js`
   the 1900 key is in the "Guía de Madrid y pueblos colindantes" (CSIC, Simurg). Doubtful readings are marked.
 - `history/now.json` today's names (`tools/build_now.py`) and `history/buildings.json` standing buildings with
   their year of construction in the cadastre (`tools/build_buildings.py`). Demolished buildings are not in it.
+- `history/stories.json` short histories of places in Spanish and English, each with its sources (the ⓘ on the map).
 - `photos/` encrypted files only (AES-GCM). `lock.js` opens them; `tools/lock_photos.js` creates them from an
   unlocked folder that must stay out of this public repository.
 

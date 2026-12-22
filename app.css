@@ -64,3 +64,11 @@ dialog{border:0;color:var(--ink);background:var(--bg);padding:0}dialog::backdrop
 @media(min-width:800px){#panel{position:absolute;z-index:6;left:20px;right:20px;bottom:20px;max-width:820px;margin:auto;border-radius:14px;box-shadow:0 4px 20px #0006}}
 @media(max-height:480px){#strip{display:none}#year{font-size:24px}}
 #v-cap{margin:2px 0;font-size:14px;line-height:1.35;max-height:5.4em;overflow-y:auto}
+
+/* history notes: a small yellow i beside its place, kept clear of the photo pins */
+.note{width:40px;height:40px;display:grid;place-items:center}.note b{width:26px;height:26px;border-radius:50%;background:var(--sun);border:2px solid #17254d;color:#17254d;display:grid;place-items:center;font:italic 800 16px/1 Georgia,serif;box-shadow:0 1px 4px #0007}
+#story{width:min(560px,100%);max-width:none;max-height:86dvh;margin:auto auto 0;border-radius:18px 18px 0 0;border-top:8px solid var(--sun);padding:18px 20px calc(20px + env(safe-area-inset-bottom));overflow-y:auto}
+#s-close{float:right;width:44px;height:44px;margin:-8px -8px 0 8px;border:0;background:none;font-size:30px;line-height:1}#s-when{margin:0;color:var(--mut);font-weight:700}#story h2{margin:2px 0 10px}#s-text{margin:0 0 14px;font-size:17px;line-height:1.55}
+#s-photos{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 12px;padding:2px 20px}#s-photos:empty{display:none}#s-photos .ph{flex:none;width:112px;background:none;border-radius:0;font-size:14px;color:var(--mut)}#s-photos .ph img{height:84px;border-radius:8px}
+#s-src{margin:0;font-size:14px;color:var(--mut)}#s-src a{color:inherit;display:inline-block;padding:6px 0}#v-same .info{background:var(--sun);color:#17254d;border-color:var(--sun)}
+@media(min-width:800px){#story{margin:auto;border-radius:14px;border-top:8px solid var(--sun)}}

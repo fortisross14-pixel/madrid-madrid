@@ -16,7 +16,7 @@ function sheet(name,pane,opacity=1){
   if(want&&!has[k])g.addLayer(has[k]=L.imageOverlay(`maps/${name==='now'?'today':name}/${k}.webp`,b,opt));else if(!want&&has[k]){g.removeLayer(has[k]);delete has[k]}}};
  g.fade=o=>{opt.opacity=o;g.eachLayer(l=>l.setOpacity(o))};return g}
 // 'now' is today's map on plain paper; the 'today' sheet is the same map with nothing behind it, to lay over the others.
-const today=sheet('today','today',.35);let base=null,baseName='',names=null;const pins=L.layerGroup().addTo(map);
+const today=sheet('today','today',.35);let base=null,baseName='',names=null;let stories=[];const pins=L.layerGroup().addTo(map),notes=L.layerGroup().addTo(map);
 map.on('moveend',()=>{base?.refresh();if(modern)today.refresh()});
 
 // What each old map says: street lines, landmarks and outlines, in one shared 9216 x 10240 grid (history/YEAR.json).
@@ -98,7 +98,26 @@ function thumb(p,set){const b=el('button',{className:'ph',onclick:()=>view(set,s
 function drawPins(hit){pins.clearLayers();const groups=[];
  for(const p of here(D[cur]))if(!p.off){const g=groups.find(g=>metres(g[0],p)<14);g?g.push(p):groups.push([p])}
  for(const g of groups){const near=!g.some(p=>p.exact),c=['pin',near&&'near',hit&&g.includes(hit)&&'hit'].filter(Boolean).join(' ');
-  L.marker([g[0].lat,g[0].lon],{icon:L.divIcon({className:'',html:`<div class="${c}"><b>${g.length>1?g.length:''}</b></div>`,iconSize:[34,34],iconAnchor:[17,40]}),title:title(g[0])+(near?' '+t('(approximate place)'):''),alt:title(g[0])}).on('click',()=>view(g,0)).addTo(pins)}}
+  L.marker([g[0].lat,g[0].lon],{icon:L.divIcon({className:'',html:`<div class="${c}"><b>${g.length>1?g.length:''}</b></div>`,iconSize:[34,34],iconAnchor:[17,40]}),title:title(g[0])+(near?' '+t('(approximate place)'):''),alt:title(g[0])}).on('click',()=>view(g,0)).addTo(pins)}
+ drawNotes()}
+
+// Short histories of places, open to everyone (history/stories.json). Photos name the stories they belong to inside the encrypted list.
+const inLang=(s,k)=>s[k+'_'+lang];
+function story(s){$('s-when').textContent=lang==='es'?s.when:s.when_en;$('s-t').textContent=s[lang];$('s-text').textContent=inLang(s,'text');
+ $('s-src').replaceChildren(t('Sources')+': ',...s.src.flatMap(([n,u],i)=>[i?' · ':'',el('a',{href:u,textContent:n,target:'_blank',rel:'noopener'})]));
+ const h=(photos||[]).filter(p=>p.st?.includes(s.id));$('s-photos').replaceChildren(...h.map(p=>{const b=thumb(p,h),go=b.onclick;b.onclick=()=>{$('story').close();go()};b.append(el('span',{textContent:decade(p.decade)}));return b}));
+ if(!$('story').open)$('story').showModal();$('story').scrollTop=0;$('s-photos').scrollLeft=0}
+$('s-close').onclick=()=>$('story').close();$('story').onclick=e=>{if(e.target===$('story'))$('story').close()};
+// Each note takes the nearest gap to its place that is clear of photo pins and other notes at this zoom.
+function drawNotes(){notes.clearLayers();if(map.getZoom()<15.5)return;
+ const at=ll=>map.project(ll),taken=pins.getLayers().map(m=>at(m.getLatLng()).add([0,-23]));
+ for(const s of stories){const o=at(s.at);let best=[0,8],clear=-1;
+  search:for(const r of[8,22,36,50])for(const a of[90,45,135,0,180,-45,-135,-90]){const d=[Math.cos(a*Math.PI/180)*r,Math.sin(a*Math.PI/180)*r],q=o.add(d),m=Math.min(99,...taken.map(x=>x.distanceTo(q)));
+   if(m>clear){clear=m;best=d}if(m>=32)break search}
+  taken.push(o.add(best));const name=t('History')+': '+s[lang];
+  L.marker(s.at,{icon:L.divIcon({className:'',html:'<div class="note"><b>i</b></div>',iconSize:[40,40],iconAnchor:[20-best[0],20-best[1]]}),title:name,alt:name,zIndexOffset:500}).on('click',()=>story(s)).addTo(notes)}}
+map.on('zoomend',drawNotes);
+fetch('history/stories.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))).then(l=>{stories=l;drawNotes()}).catch(()=>say(t('The histories did not load. Check your connection.')));
 
 function show(i,hit){cur=i;const y=D[i],e=DATA.eras[y],name=mode==='drawn'&&e.names==='now'?'now':e.map;
  $('slider').value=i;$('slider').setAttribute('aria-valuetext',decade(y));$('year').value=decade(y);$('base').textContent=t(mode==='drawn'?e.drawn:mode==='both'&&e.both||e.text);
@@ -120,7 +139,7 @@ async function view(set,i){list=set;at=i;const p=set[i],n=++ask;
  $('v-cap').textContent=p.cap||'';$('v-cap').hidden=!p.cap;
  $('v-src').href=p.page;$('v-src').textContent=t(p.site);$('v-map').hidden=!!p.off;$('v-prev').hidden=$('v-next').hidden=set.length<2;
  const same=photos.filter(q=>p.exact&&q.exact&&metres(p,q)<20).sort((a,b)=>a.decade-b.decade||a.id.localeCompare(b.id));
- $('v-same').replaceChildren(...(same.length>1?same.map(q=>{const b=el('button',{textContent:date(q),onclick:()=>view(same,same.indexOf(q))});b.setAttribute('aria-current',q===p);return b}):[]));
+ $('v-same').replaceChildren(...stories.filter(s=>p.st?.includes(s.id)).map(s=>el('button',{className:'info',textContent:'ⓘ '+t('History'),onclick:()=>story(s)})),...(same.length>1?same.map(q=>{const b=el('button',{textContent:date(q),onclick:()=>view(same,same.indexOf(q))});b.setAttribute('aria-current',q===p);return b}):[]));
  const im=el('img',{src:p.thumb,alt:title(p),style:'width:100%;height:100%'});$('v-img').replaceChildren(im);if(!$('viewer').open)$('viewer').showModal();
  try{const u=await Lock.photo(p.id);if(n!==ask)return URL.revokeObjectURL(u);im.onload=()=>URL.revokeObjectURL(u);im.src=u}catch{if(n===ask)$('v-meta').textContent+='. '+t('The large photo did not load.')}}
 const step=d=>view(list,(at+d+list.length)%list.length);

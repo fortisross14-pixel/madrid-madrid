@@ -1,32 +1,95 @@
 {
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const D=[...Array(13)].map((_,i)=>1900+i*10),B=DATA.bounds; // [south,west,north,east]
-let photos=null,cur=0,modern=true,clear=false,list=[],at=0,filter=0,ask=0;
+let photos=null,cur=0,modern=false,mode='both',list=[],at=0,filter=0,ask=0;
 const box=L.latLngBounds([B[0],B[1]],[B[2],B[3]]);
 const map=L.map('map',{zoomControl:false,minZoom:14,maxZoom:20,zoomSnap:.25,maxBounds:box.pad(.15),maxBoundsViscosity:.8,attributionControl:false}).setView([40.4445,-3.6732],16);
-L.control.attribution({prefix:false,position:'bottomleft'}).addAttribution('Maps: IGN, CC BY 4.0').addTo(map);
-map.createPane('base').style.zIndex=200;map.createPane('today').style.zIndex=300;map.createPane('names').style.zIndex=350;
+L.control.attribution({prefix:false,position:'bottomleft'}).addAttribution('Maps: IGN, CC BY 4.0. Buildings: Catastro').addTo(map);
+map.createPane('base').style.zIndex=200;map.createPane('today').style.zIndex=300;map.createPane('drawn').style.zIndex=250;map.createPane('names').style.zIndex=350;for(const p of['drawn','names'])map.getPane(p).style.pointerEvents='none';
 
-// A base map is one small overview plus 20 sharp pieces, and only the pieces on screen are loaded.
+// A base map is one small overview plus sharp pieces (20, or 80 for the finely printed plans), and only the pieces on screen are loaded.
 const merc=a=>Math.log(Math.tan(Math.PI/4+a*Math.PI/360)),inv=y=>(2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;
-const yN=merc(B[2]),yS=merc(B[0]),cell=(r,c)=>L.latLngBounds([inv(yN-(r+1)*(yN-yS)/5),B[1]+c*(B[3]-B[1])/4],[inv(yN-r*(yN-yS)/5),B[1]+(c+1)*(B[3]-B[1])/4]);
+const yN=merc(B[2]),yS=merc(B[0]),cell=(r,c,R,C)=>L.latLngBounds([inv(yN-(r+1)*(yN-yS)/R),B[1]+c*(B[3]-B[1])/C],[inv(yN-r*(yN-yS)/R),B[1]+(c+1)*(B[3]-B[1])/C]);
 function sheet(name,pane,opacity=1){
- const has={},g=L.layerGroup(),opt={pane,opacity};g.addLayer(L.imageOverlay(`maps/${name}/all.webp`,box,opt));
- g.refresh=()=>{const near=map.getZoom()>=16,v=map.getBounds();for(let r=0;r<5;r++)for(let c=0;c<4;c++){const k=r+'_'+c,b=cell(r,c),want=near&&v.intersects(b);
-  if(want&&!has[k])g.addLayer(has[k]=L.imageOverlay(`maps/${name}/${k}.webp`,b,opt));else if(!want&&has[k]){g.removeLayer(has[k]);delete has[k]}}};
+ const has={},g=L.layerGroup(),opt={pane,opacity},[R,C]=DATA.fine.includes(name)?[10,8]:[5,4];g.addLayer(L.imageOverlay(`maps/${name==='now'?'today':name}/all.webp`,box,opt));
+ g.refresh=()=>{const near=map.getZoom()>=16,v=map.getBounds();for(let r=0;r<R;r++)for(let c=0;c<C;c++){const k=r+'_'+c,b=cell(r,c,R,C),want=near&&v.intersects(b);
+  if(want&&!has[k])g.addLayer(has[k]=L.imageOverlay(`maps/${name==='now'?'today':name}/${k}.webp`,b,opt));else if(!want&&has[k]){g.removeLayer(has[k]);delete has[k]}}};
  g.fade=o=>{opt.opacity=o;g.eachLayer(l=>l.setOpacity(o))};return g}
+// 'now' is today's map on plain paper; the 'today' sheet is the same map with nothing behind it, to lay over the others.
 const today=sheet('today','today',.35);let base=null,baseName='',names=null;const pins=L.layerGroup().addTo(map);
 map.on('moveend',()=>{base?.refresh();if(modern)today.refresh()});
 
-// Street names keep a readable size on screen; where two would collide, the later one waits for a closer zoom.
-function drawNames(y){if(names)map.removeLayer(names);names=null;if(!clear||y>1980)return;
- const W=4608,H=5120,k=map.getZoomScale(18,map.getZoom()),size=(map.getZoom()<16?11:13)*k,put=[],s=document.createElementNS('http://www.w3.org/2000/svg','svg');
- s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.setAttribute('class','names');s.style.fontSize=size+'px';s.style.strokeWidth=size*.28+'px';
- const dots=n=>{const h=n.t.length*size*.28,a=(n.a||0)*Math.PI/180;return[-1,-.5,0,.5,1].map(f=>[n.x+f*h*Math.cos(a),n.y+f*h*Math.sin(a)])};
- for(const n of DATA.names)if(n.from<=y&&(!n.to||y<=n.to)){const d=dots(n);if(put.some(q=>d.some(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<size*1.5)))continue;put.push(...d);
-  const t=document.createElementNS(s.namespaceURI,'text');t.textContent=n.t;if(n.poi)t.setAttribute('class','poi');t.setAttribute('transform',`translate(${n.x} ${n.y}) rotate(${n.a||0})`);s.append(t)}
- names=L.svgOverlay(s,box,{pane:'names'}).addTo(map)}
-map.on('zoomend',()=>drawNames(D[cur]));
+// What each old map says: street lines, landmarks and outlines, in one shared 9216 x 10240 grid (history/YEAR.json).
+const W=9216,H=10240,NS='http://www.w3.org/2000/svg',svg=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+const toLL=p=>[inv(yN-p[1]/H*(yN-yS)),B[1]+p[0]/W*(B[3]-B[1])],toXY=l=>[(l.lng-B[1])/(B[3]-B[1])*W,(yN-merc(l.lat))/(yN-yS)*H];
+const past={};const load=y=>past[y]??=fetch(`history/${y}.json`).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).catch(e=>{delete past[y];throw e});
+let drawn=null,labels=null,turn=0,raised=null;
+const buildings=()=>raised??=fetch('history/buildings.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))).catch(e=>{raised=null;throw e});
+// Later decades have no plan, so they are drawn from the cadastre: today's buildings that already stood by the end of that decade.
+function drawStanding(s,all,y){const d=f=>path(all.filter(f).map(b=>b[1]));s.append(svg('path',{d:d(b=>b[0]&&b[0]<y),class:'stood'}),svg('path',{d:d(b=>b[0]>=y&&b[0]<y+10),class:'fresh'}))}
+const path=(ps,close=true)=>ps.map(p=>'M'+p.map(q=>q.join(' ')).join('L')+(close?'Z':'')).join('');
+function drawShapes(h,over){const s=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:over?'plan over':'plan'});
+ if(!over)s.append(svg('rect',{width:W,height:H,class:'paper'}));
+ if(!over){const l=(h.streets||[]).filter(x=>!x.planned&&!x.path&&!x.water&&!x.rail).map(x=>x.line);s.append(svg('path',{d:path(l,false),class:'edge'}),svg('path',{d:path(l,false),class:'road'}))}
+ for(const k of['block','plot','green','building','yard','public'])if(h[k]?.length&&!(over&&(k==='plot'||k==='green'||k==='yard')))s.append(svg('path',{d:path(h[k]),class:k}));
+ const way=(f,c)=>{const l=h.streets.filter(f).map(x=>x.line);if(l.length&&!over)s.append(svg('path',{d:path(l,false),class:c}))};
+ way(x=>x.planned,'planned');way(x=>x.path,'track');way(x=>x.water,'water');way(x=>x.rail,'rail');
+ const pl=h.places.filter(p=>p.shape.length>2);if(pl.length)s.append(svg('path',{d:path(pl.map(p=>p.shape)),class:'mark'}));
+ return s}
+const mid=l=>{let best=0,r;for(let i=1;i<l.length;i++){const d=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(d>best){best=d;r=[l[i-1],l[i]]}}return r};
+function along(line,step){const o=[];let tot=0;const seg=line.slice(1).map((q,i)=>{const p=line[i],d=Math.hypot(q[0]-p[0],q[1]-p[1]);tot+=d;return[p,q,d]});const n=Math.max(1,Math.round(tot/step));
+ for(let i=0;i<n;i++){let t=tot*(i+.5)/n;for(const[p,q,d]of seg){if(t<=d){o.push([p[0]+(q[0]-p[0])*t/d,p[1]+(q[1]-p[1])*t/d,Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI]);break}t-=d}}return o}
+const centre=s=>s.length<3?s[0]:s.reduce((a,p)=>[a[0]+p[0]/s.length,a[1]+p[1]/s.length],[0,0]);
+const short=n=>n.replace(/^(Calle|Paseo|Avenida|Plaza)( de(l| la| los| las)?)? /,(m,t)=>t==='Calle'?'':m);
+const PLAIN=/^(Huertos?|Estanques?|Abrevadero|Pozo|Ruinas|Casa|Pilas?|Pilones|Hornos?|Noria|Fuente|Depósito|Huertas?|Piscina)$/; // common words, only worth a label close up
+// Labels keep a readable size on screen. Landmarks go first; a name that would touch another waits for a closer zoom.
+function drawNames(h){const z=map.getZoom(),k=map.getZoomScale(19,z),size=(z<16?11:13)*k,put=[],s=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'names'});s.style.fontSize=size+'px';s.style.strokeWidth=size*.3+'px';
+ const add=(t,x,y,a,c)=>{a=((a+90)%180+180)%180-90;const lines=c==='poi'&&t.length>16?t.replace(/(.{8,}?) /g,'$1\n').split('\n'):[t],w=Math.max(...lines.map(l=>l.length))*size*.29,r=a*Math.PI/180,n=Math.max(2,Math.ceil(w/size)),d=[];
+  for(let i=-n;i<=n;i++)for(let j=0;j<lines.length;j++)d.push([x+i/n*w*Math.cos(r),y+i/n*w*Math.sin(r)+(j-(lines.length-1)/2)*size*1.1]);
+  if(d.some(p=>put.some(q=>Math.abs(p[0]-q[0])<size&&Math.abs(p[1]-q[1])<size)))return;put.push(...d);
+  const e=svg('text',{class:c,transform:`translate(${x} ${y}) rotate(${a})`});lines.forEach((l,j)=>{const q=svg('tspan',{x:0,y:(j-(lines.length-1)/2)*size*1.1});q.textContent=l;e.append(q)});s.append(e)};
+ for(const p of h.places)if(p.kind!=='area'&&(z>=17||!PLAIN.test(p.name)))add(p.name,...centre(p.shape),0,'poi');
+ for(const x of h.streets)for(const[a,b,r]of along(x.line,Math.max(900,260*k)))add(short(x.name),a,b,r,x.water?'wet':'st');
+ for(const p of h.places)if(p.kind==='area')add(p.name,...centre(p.shape),0,'area');
+ return s}
+const clearLayer=l=>l&&map.removeLayer(l);
+async function drawPast(){const n=++turn,y=DATA.eras[D[cur]].names;if(mode==='original'||!y){clearLayer(drawn);clearLayer(labels);drawn=labels=null;return}
+ let h;try{h=await load(y)}catch{if(n===turn)say('The drawn map did not load. Check your connection.');return}if(n!==turn)return;
+ const dec=D[cur],stand=mode==='drawn'&&dec>=1960&&dec<2020,key=y+mode+(stand?dec:'');if(!drawn||drawn.key!==key){let all=[];if(stand){try{all=await buildings()}catch{say('The buildings did not load. Check your connection.')}if(n!==turn)return}
+  const o=drawn,shape=drawShapes(stand&&y!=='now'?{...h,plot:[]}:h,mode==='both'||y==='now');if(stand){if(y==='now')shape.prepend(svg('rect',{width:W,height:H,class:'veil'}));drawStanding(shape,all,dec)}
+  drawn=L.svgOverlay(shape,box,{pane:'drawn'}).addTo(map);drawn.key=key;clearLayer(o)}
+ const o=labels;labels=L.svgOverlay(drawNames(h),box,{pane:'names'}).addTo(map);clearLayer(o)}
+map.on('zoomend',()=>{if(drawn)drawPast()});
+
+// Tap a spot: what every map calls it.
+const inside=(p,g)=>{let c=false;for(let i=0,j=g.length-1;i<g.length;j=i++){const[a,b]=g[i],[x,y]=g[j];if(b>p[1]!==y>p[1]&&p[0]<(x-a)*(p[1]-b)/(y-b)+a)c=!c}return c};
+const toSeg=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y)};
+const lineDist=(p,l)=>{let d=1e9;for(let i=1;i<l.length;i++)d=Math.min(d,toSeg(p,l[i-1],l[i]));return d};
+const area=g=>Math.abs(g.reduce((a,p,i)=>{const q=g[(i+1)%g.length];return a+p[0]*q[1]-q[0]*p[1]},0)/2);
+// plot = the smallest named ground, on any map, that holds the tapped point; whatever another map names inside it counts as the same spot
+function at_(h,p,plot){let st=null,sd=230;for(const s of h.streets){const d=lineDist(p,s.line);if(d<sd){sd=d;st=s}}
+ const near=h.places.filter(q=>q.kind!=='area').map(q=>{const c=centre(q.shape);return[q,q.shape.length>2?(inside(p,q.shape)?0:lineDist(p,[...q.shape,q.shape[0]])+25):Math.hypot(p[0]-c[0],p[1]-c[1]),plot&&(inside(c,plot)||q.shape.length<3&&lineDist(c,[...plot,plot[0]])<70)]}).filter(q=>q[1]<110||q[2]).sort((a,b)=>a[1]-b[1]).slice(0,3).map(q=>q[0]);return{st,near}}
+const YEARS=[['now','Today',12],['1940','1940–60',4],['1929','1929',2],['1910','1910',1],['1900','1900',0]];let ring=null,asked=0;
+async function spot(ll){const n=++asked,p=toXY(ll);clearLayer(ring);ring=L.circleMarker(ll,{radius:11,color:'#17357a',weight:4,fillColor:'#f2b705',fillOpacity:.75,interactive:false}).addTo(map);
+ const[bs,...hs]=await Promise.all([buildings().catch(()=>[]),...YEARS.map(([y])=>load(y).catch(()=>null))]);if(n!==asked)return;
+ const plot=hs.flatMap(h=>h?h.places.filter(q=>q.shape.length>2&&inside(p,q.shape)).map(q=>q.shape):[]).sort((a,b)=>area(a)-area(b))[0],rs=hs.map(h=>h&&at_(h,p,plot)),home=bs.find(b=>b[0]&&inside(p,b[1]));
+ const unsure=x=>x.sure===false?' (hard to read)':'',rows=YEARS.map(([y,t,i],k)=>{const r=rs[k],b=el('button',{onclick:()=>{show(i);if(y==='now'&&mode==='both')setMode('drawn')}});b.setAttribute('aria-current',DATA.eras[D[cur]].names===y);
+  b.append(el('b',{textContent:t}),el('span',{},...(!r?['Did not load']:!r.st&&!r.near.length&&(k||!home)?['Nothing named here']:[...r.near.map(q=>el('strong',{textContent:q.name+unsure(q)})),r.st?r.st.name+unsure(r.st):'',!k&&home?el('em',{textContent:`Building from ${home[0]}`}):''])));return b});
+ $('spot-rows').replaceChildren(...rows);$('spot').hidden=false;$('panel').classList.add('busy');map.invalidateSize({pan:false});map.panTo(ll)}
+const closeSpot=()=>{asked++;$('spot').hidden=true;$('panel').classList.remove('busy');clearLayer(ring);ring=null;map.invalidateSize({pan:false})};
+map.on('click',e=>{if(box.contains(e.latlng))spot(e.latlng)});
+
+// Find a name on any of the maps.
+const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+let index=null;async function find(){$('finder').showModal();$('q').value='';results();$('q').focus();
+ if(!index){const all=await Promise.all(YEARS.map(([y,t,i])=>load(y).then(h=>{const m=new Map();for(const p of h.places)if(p.kind!=='number')m.set(p.name+centre(p.shape),{n:p.name,t,i,y,at:centre(p.shape)});for(const s of h.streets)if(!m.has(s.name)){const g=mid(s.line);m.set(s.name,{n:s.name,t,i,y,st:1,at:[(g[0][0]+g[1][0])/2,(g[0][1]+g[1][1])/2]})}return[...m.values()]},()=>null)));
+  const ok=all.filter(Boolean);if(ok.length===YEARS.length)index=ok.flat();results(ok.flat())}}
+function results(set=index){const q=plain($('q').value.trim()),r=$('found');if(!set)return r.replaceChildren(el('p',{textContent:'Loading the names…'}));
+ const hit=set.filter(x=>q?plain(x.n).includes(q):!x.st&&x.y!=='now').slice(0,80);
+ r.replaceChildren(...(hit.length?hit.map(x=>{const b=el('button',{onclick:()=>{$('finder').close();tab('map');if(mode==='original')setMode('both');show(x.i);const l=L.latLng(toLL(x.at));map.setView(l,18);spot(l)}});b.append(el('strong',{textContent:x.n}),el('span',{textContent:x.t}));return b}):[el('p',{textContent:'No map in the collection prints that name.'})]))}
+$('q').oninput=()=>results();$('b-find').onclick=find;$('f-close').onclick=()=>$('finder').close();$('spot-close').onclick=closeSpot;
+function setMode(m){mode=m;for(const k of['drawn','both','original'])$('m-'+k).setAttribute('aria-pressed',k===m);show(cur)}
+for(const k of['drawn','both','original'])$('m-'+k).onclick=()=>setMode(k);
 
 const here=y=>(photos||[]).filter(p=>p.decade===y);
 const metres=(a,b)=>map.distance([a.lat,a.lon],[b.lat,b.lon]);
@@ -37,10 +100,10 @@ function drawPins(hit){pins.clearLayers();const groups=[];
  for(const g of groups){const near=!g.some(p=>p.exact),c=['pin',near&&'near',hit&&g.includes(hit)&&'hit'].filter(Boolean).join(' ');
   L.marker([g[0].lat,g[0].lon],{icon:L.divIcon({className:'',html:`<div class="${c}"><b>${g.length>1?g.length:''}</b></div>`,iconSize:[34,34],iconAnchor:[17,40]}),title:g[0].title+(near?' (approximate place)':''),alt:g[0].title}).on('click',()=>view(g,0)).addTo(pins)}}
 
-function show(i,hit){cur=i;const y=D[i],e=DATA.eras[y],name=clear&&e.clear?e.clear:e.map;
- $('slider').value=i;$('slider').setAttribute('aria-valuetext',y+'s');$('year').value=y+'s';$('base').textContent=e.text+(clear&&e.clear?', redrawn':'');
+function show(i,hit){cur=i;const y=D[i],e=DATA.eras[y],name=mode==='drawn'&&e.names==='now'?'now':e.map;
+ $('slider').value=i;$('slider').setAttribute('aria-valuetext',y+'s');$('year').value=y+'s';$('base').textContent=mode==='drawn'?e.drawn:mode==='both'&&e.both||e.text;
  if(name!==baseName){const old=base;base=sheet(name,'base').addTo(map);baseName=name;base.refresh();if(old)setTimeout(()=>map.removeLayer(old),350)}
- drawNames(y);drawPins(hit);const s=$('strip');s.replaceChildren();
+ drawPast();for(const r of $('spot-rows').children)r.setAttribute('aria-current',false);drawPins(hit);const s=$('strip');s.replaceChildren();
  if(!photos)s.append(el('button',{className:'unlock',textContent:'Open the photos',onclick:gate}));
  else{const h=here(y);h.length?s.append(...h.map(p=>thumb(p,h))):s.append(el('p',{textContent:`No photos from the ${y}s yet.`}));s.scrollLeft=0}}
 
@@ -70,7 +133,6 @@ $('tab-map').onclick=()=>tab('map');$('tab-photos').onclick=()=>tab('photos');
 $('slider').oninput=e=>show(+e.target.value);
 $('opacity').oninput=e=>today.fade(e.target.value/100);
 $('b-modern').onclick=()=>{modern=!modern;$('b-modern').setAttribute('aria-pressed',modern);$('fade').hidden=!modern;if(modern){today.addTo(map);today.refresh()}else map.removeLayer(today)};
-$('b-clear').onclick=()=>{clear=!clear;$('b-clear').setAttribute('aria-pressed',clear);show(cur)};
 let dot=null,watching=false,tm;const say=(t,ms=6000)=>{$('note').textContent=t;clearTimeout(tm);if(t)tm=setTimeout(()=>say(''),ms)};
 const stop=()=>{map.stopLocate();dot?.remove();dot=null;watching=false;$('b-me').setAttribute('aria-pressed',false)};
 $('b-me').onclick=()=>{if(watching)return stop();watching=true;$('b-me').setAttribute('aria-pressed',true);say('Finding you…');map.locate({watch:true,enableHighAccuracy:true})};
@@ -84,6 +146,6 @@ $('g-form').onsubmit=async e=>{e.preventDefault();const b=$('g-go');if(!$('pw').
  try{const p=await Lock.unlock($('pw').value,$('keep').checked);$('pw').value='';opened(p)}catch(x){$('g-msg').textContent=x.message==='wrong'?'That password doesn’t match.':'The photos could not be loaded. Check your connection.'}b.disabled=false;b.textContent='Open photos'};
 
 $('ticks').replaceChildren(...D.map((y,i)=>el('i',{textContent:i%2?'':y})));
-today.addTo(map);show(0);today.refresh();
+show(2);
 Lock.resume().then(p=>p?opened(p):gate());
 }

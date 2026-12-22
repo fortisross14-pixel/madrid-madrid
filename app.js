@@ -22,7 +22,7 @@ map.on('moveend',()=>{base?.refresh();if(modern)today.refresh()});
 // What each old map says: street lines, landmarks and outlines, in one shared 9216 x 10240 grid (history/YEAR.json).
 const W=9216,H=10240,NS='http://www.w3.org/2000/svg',svg=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
 const toLL=p=>[inv(yN-p[1]/H*(yN-yS)),B[1]+p[0]/W*(B[3]-B[1])],toXY=l=>[(l.lng-B[1])/(B[3]-B[1])*W,(yN-merc(l.lat))/(yN-yS)*H];
-const past={};const load=y=>past[y]??=fetch(`history/${y}.json`).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).catch(e=>{delete past[y];throw e});
+const past={};const load=y=>past[y]??=fetch(`history/${y}.json`).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).then(h=>{for(const l of[h.streets,h.places])for(const q of l)if(/\.\.|…/.test(q.name))q.name='';return h}).catch(e=>{delete past[y];throw e});
 let drawn=null,labels=null,turn=0,raised=null;
 const buildings=()=>raised??=fetch('history/buildings.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))).catch(e=>{raised=null;throw e});
 // Later decades have no plan, so they are drawn from the cadastre: today's buildings that already stood by the end of that decade.
@@ -44,7 +44,7 @@ const short=n=>n.replace(/^(Calle|Paseo|Avenida|Plaza)( de(l| la| los| las)?)? /
 const PLAIN=/^(Huertos?|Estanques?|Abrevadero|Pozo|Ruinas|Casa|Pilas?|Pilones|Hornos?|Noria|Fuente|Depósito|Huertas?|Piscina)$/; // common words, only worth a label close up
 // Labels keep a readable size on screen. Landmarks go first; a name that would touch another waits for a closer zoom.
 function drawNames(h){const z=map.getZoom(),k=map.getZoomScale(19,z),size=(z<16?11:13)*k,put=[],s=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'names'});s.style.fontSize=size+'px';s.style.strokeWidth=size*.3+'px';
- const add=(t,x,y,a,c)=>{a=((a+90)%180+180)%180-90;const lines=c==='poi'&&t.length>16?t.replace(/(.{8,}?) /g,'$1\n').split('\n'):[t],w=Math.max(...lines.map(l=>l.length))*size*.29,r=a*Math.PI/180,n=Math.max(2,Math.ceil(w/size)),d=[];
+ const add=(t,x,y,a,c)=>{if(!t)return;a=((a+90)%180+180)%180-90;const lines=c==='poi'&&t.length>16?t.replace(/(.{8,}?) /g,'$1\n').split('\n'):[t],w=Math.max(...lines.map(l=>l.length))*size*.29,r=a*Math.PI/180,n=Math.max(2,Math.ceil(w/size)),d=[];
   for(let i=-n;i<=n;i++)for(let j=0;j<lines.length;j++)d.push([x+i/n*w*Math.cos(r),y+i/n*w*Math.sin(r)+(j-(lines.length-1)/2)*size*1.1]);
   if(d.some(p=>put.some(q=>Math.abs(p[0]-q[0])<size&&Math.abs(p[1]-q[1])<size)))return;put.push(...d);
   const e=svg('text',{class:c,transform:`translate(${x} ${y}) rotate(${a})`});lines.forEach((l,j)=>{const q=svg('tspan',{x:0,y:(j-(lines.length-1)/2)*size*1.1});q.textContent=l;e.append(q)});s.append(e)};
@@ -67,8 +67,8 @@ const toSeg=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[
 const lineDist=(p,l)=>{let d=1e9;for(let i=1;i<l.length;i++)d=Math.min(d,toSeg(p,l[i-1],l[i]));return d};
 const area=g=>Math.abs(g.reduce((a,p,i)=>{const q=g[(i+1)%g.length];return a+p[0]*q[1]-q[0]*p[1]},0)/2);
 // plot = the smallest named ground, on any map, that holds the tapped point; whatever another map names inside it counts as the same spot
-function at_(h,p,plot){let st=null,sd=230;for(const s of h.streets){const d=lineDist(p,s.line);if(d<sd){sd=d;st=s}}
- const near=h.places.filter(q=>q.kind!=='area').map(q=>{const c=centre(q.shape);return[q,q.shape.length>2?(inside(p,q.shape)?0:lineDist(p,[...q.shape,q.shape[0]])+25):Math.hypot(p[0]-c[0],p[1]-c[1]),plot&&(inside(c,plot)||q.shape.length<3&&lineDist(c,[...plot,plot[0]])<70)]}).filter(q=>q[1]<110||q[2]).sort((a,b)=>a[1]-b[1]).slice(0,3).map(q=>q[0]);return{st,near}}
+function at_(h,p,plot){let st=null,sd=230;for(const s of h.streets)if(s.name){const d=lineDist(p,s.line);if(d<sd){sd=d;st=s}}
+ const near=h.places.filter(q=>q.name&&q.kind!=='area').map(q=>{const c=centre(q.shape);return[q,q.shape.length>2?(inside(p,q.shape)?0:lineDist(p,[...q.shape,q.shape[0]])+25):Math.hypot(p[0]-c[0],p[1]-c[1]),plot&&(inside(c,plot)||q.shape.length<3&&lineDist(c,[...plot,plot[0]])<70)]}).filter(q=>q[1]<110||q[2]).sort((a,b)=>a[1]-b[1]).slice(0,3).map(q=>q[0]);return{st,near}}
 const YEARS=[['now','Today',12],['1940','1940–60',4],['1929','1929',2],['1910','1910',1],['1900','1900',0]];let ring=null,asked=0;
 async function spot(ll){const n=++asked,p=toXY(ll);clearLayer(ring);ring=L.circleMarker(ll,{radius:11,color:'#17357a',weight:4,fillColor:'#f2b705',fillOpacity:.75,interactive:false}).addTo(map);
  const[bs,...hs]=await Promise.all([buildings().catch(()=>[]),...YEARS.map(([y])=>load(y).catch(()=>null))]);if(n!==asked)return;
@@ -82,7 +82,7 @@ map.on('click',e=>{if(box.contains(e.latlng))spot(e.latlng)});
 // Find a name on any of the maps.
 const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 let index=null;async function find(){$('finder').showModal();$('q').value='';results();$('q').focus();
- if(!index){const all=await Promise.all(YEARS.map(([y,t,i])=>load(y).then(h=>{const m=new Map();for(const p of h.places)if(p.kind!=='number')m.set(p.name+centre(p.shape),{n:p.name,t,i,y,at:centre(p.shape)});for(const s of h.streets)if(!m.has(s.name)){const g=mid(s.line);m.set(s.name,{n:s.name,t,i,y,st:1,at:[(g[0][0]+g[1][0])/2,(g[0][1]+g[1][1])/2]})}return[...m.values()]},()=>null)));
+ if(!index){const all=await Promise.all(YEARS.map(([y,t,i])=>load(y).then(h=>{const m=new Map();for(const p of h.places)if(p.kind!=='number')m.set(p.name+centre(p.shape),{n:p.name,t,i,y,at:centre(p.shape)});for(const s of h.streets)if(!m.has(s.name)){const g=mid(s.line);m.set(s.name,{n:s.name,t,i,y,st:1,at:[(g[0][0]+g[1][0])/2,(g[0][1]+g[1][1])/2]})}return[...m.values()].filter(x=>x.n)},()=>null)));
   const ok=all.filter(Boolean);if(ok.length===YEARS.length)index=ok.flat();results(ok.flat())}}
 function results(set=index){const q=plain($('q').value.trim()),r=$('found');if(!set)return r.replaceChildren(el('p',{textContent:'Loading the names…'}));
  const hit=set.filter(x=>q?plain(x.n).includes(q):!x.st&&x.y!=='now').slice(0,80);

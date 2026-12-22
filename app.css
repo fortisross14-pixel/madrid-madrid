@@ -61,3 +61,4 @@ dialog{border:0;color:var(--ink);background:var(--bg);padding:0}dialog::backdrop
 #v-act{display:flex;gap:8px;margin-top:10px}#v-act>*{padding:0 11px;font-size:15px}#v-act #v-src{flex:0 1 auto;overflow:hidden;white-space:nowrap}#v-next,#v-prev{font-size:24px}#v-prev{margin-left:auto!important}
 @media(min-width:800px){#panel{position:absolute;z-index:6;left:20px;right:20px;bottom:20px;max-width:820px;margin:auto;border-radius:14px;box-shadow:0 4px 20px #0006}}
 @media(max-height:480px){#strip{display:none}#year{font-size:24px}}
+#v-cap{margin:2px 0;font-size:14px;line-height:1.35;max-height:5.4em;overflow-y:auto}

@@ -116,7 +116,8 @@ function grid(){const c=$('chips'),g=$('grid');c.replaceChildren();g.replaceChil
 
 async function view(set,i){list=set;at=i;const p=set[i],n=++ask;
  $('v-date').textContent=p.date;$('v-title').textContent=p.title;
- $('v-meta').textContent=[p.exact?'':'Approximate place',p.credit?'Photo: '+p.credit:'Photographer not stated'].filter(Boolean).join('. ');
+ $('v-meta').textContent=[p.guess?'The place is a guess':p.exact?'':'Approximate place',p.credit?'Photo: '+p.credit:'Photographer not stated'].filter(Boolean).join('. ');
+ $('v-cap').textContent=p.cap||'';$('v-cap').hidden=!p.cap;
  $('v-src').href=p.page;$('v-src').textContent=p.site;$('v-prev').hidden=$('v-next').hidden=set.length<2;
  const same=photos.filter(q=>p.exact&&q.exact&&metres(p,q)<20).sort((a,b)=>a.decade-b.decade||a.id.localeCompare(b.id));
  $('v-same').replaceChildren(...(same.length>1?same.map(q=>{const b=el('button',{textContent:q.date,onclick:()=>view(same,same.indexOf(q))});b.setAttribute('aria-current',q===p);return b}):[]));

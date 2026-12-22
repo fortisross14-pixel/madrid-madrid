@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>La Prospe through time</title>
-<meta name="description" content="Prosperidad and Ciudad Jardín, Madrid, from 1900 to today: old maps and aerial photos under a modern map.">
+<title>La Prospe a través del tiempo</title>
+<meta name="description" content="Prosperidad y Ciudad Jardín, Madrid, de 1900 a hoy: mapas antiguos y fotos aéreas bajo el mapa actual.">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#17357a">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="La Prospe">
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="app.css">
 </head><body>
-<header><h1>La Prospe</h1><nav aria-label="View"><button id="tab-map" aria-pressed="true">Map</button><button id="tab-photos" aria-pressed="false">Photos</button></nav></header>
+<header><h1>La Prospe</h1><nav aria-label="View"><button id="tab-map" aria-pressed="true">Map</button><button id="tab-photos" aria-pressed="false">Photos</button></nav><button id="b-lang"></button></header>
 <main>
  <section id="map-view" aria-label="Map">
   <div id="map"></div>
@@ -28,7 +28,7 @@
  </section>
  <section id="photo-view" hidden aria-label="Photos"><div id="chips"></div><div id="grid"></div></section>
 </main>
-<dialog id="gate" aria-labelledby="g-t"><form id="g-form"><h2 id="g-t">La Prospe through time</h2>
+<dialog id="gate" aria-labelledby="g-t"><form id="g-form"><div id="g-lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es" lang="es">Español</button><button type="button" data-lang="en" lang="en">English</button></div><h2 id="g-t">La Prospe through time</h2>
  <p>Old maps of Prosperidad and Ciudad Jardín, from 1900 to today. The photo collection is private.</p>
  <label for="pw">Photo password</label><input id="pw" type="password" autocomplete="current-password">
  <label class="check"><input id="keep" type="checkbox" checked> Keep photos open on this device</label>
@@ -36,5 +36,5 @@
 <dialog id="finder" aria-label="Find a name"><div id="f-top"><input id="q" type="search" placeholder="Street or building, old or new" aria-label="Street or building, old or new"><button id="f-close">Close</button></div><div id="found"></div></dialog>
 <dialog id="viewer" aria-labelledby="v-title"><button id="v-close" aria-label="Close">×</button><div id="v-img"></div>
  <div id="v-info"><p id="v-date"></p><h2 id="v-title"></h2><p id="v-cap" lang="es"></p><p id="v-meta"></p><div id="v-same"></div><div id="v-act"><button id="v-map">Show on map</button><a id="v-src" target="_blank" rel="noopener">Source</a><button id="v-prev" aria-label="Previous photo">‹</button><button id="v-next" aria-label="Next photo">›</button></div></div></dialog>
-<script src="vendor/leaflet.js"></script><script src="data.js"></script><script src="lock.js"></script><script src="app.js"></script>
+<script src="vendor/leaflet.js"></script><script src="data.js"></script><script src="lock.js"></script><script src="lang.js"></script><script src="app.js"></script>
 </body></html>

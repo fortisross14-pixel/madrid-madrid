@@ -3,7 +3,7 @@
 A phone-first map of Prosperidad and Ciudad Jardín (Madrid) from the 1900s to today. Old plans and aerial
 photos can be seen as scanned, redrawn with readable names, or both, with today's map on top. Tapping a spot
 shows what each map names there. A private photo collection opens with a password. It is a static site: serve
-this folder (`python3 -m http.server`).
+this folder (`python3 -m http.server`). It speaks Spanish and English (`lang.js`).
 
 - `maps/` pieces of each map; `data.js` says which map belongs to which decade.
 - `history/YEAR.json` streets, places and shapes read by eye from each plan, lined up with today's streets by

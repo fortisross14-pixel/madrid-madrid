@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La Prospe through time</title>
+<meta name="description" content="Prosperidad and Ciudad Jardín, Madrid, from 1900 to today: old maps and aerial photos under a modern map.">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#17357a">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="La Prospe">
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="app.css">
+</head><body>
+<header><h1>La Prospe</h1><nav aria-label="View"><button id="tab-map" aria-pressed="true">Map</button><button id="tab-photos" aria-pressed="false">Photos</button></nav></header>
+<main>
+ <section id="map-view" aria-label="Map">
+  <div id="map"></div>
+  <p id="note" role="status"></p>
+  <div id="tools">
+   <button id="b-modern" aria-pressed="true" aria-label="Today’s map on top"><svg viewBox="0 0 24 24"><path d="M12 3 2 8.5l10 5.5 10-5.5zM2 14l10 5.5L22 14"/></svg><span>Today</span></button>
+   <button id="b-clear" aria-pressed="false" aria-label="Easier-to-read old map"><svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg><span>Clear</span></button>
+   <button id="b-me" aria-pressed="false" aria-label="Show where I am"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Me</span></button>
+  </div>
+  <div id="panel">
+   <label id="fade"><span>Today’s map</span><input id="opacity" type="range" min="10" max="90" step="5" value="35" aria-label="Strength of today’s map"></label>
+   <div id="time"><output id="year" for="slider">1900s</output><p id="base"></p></div>
+   <input id="slider" type="range" min="0" max="12" step="1" value="0" aria-label="Decade"><div id="ticks" aria-hidden="true"></div>
+   <div id="strip"></div>
+  </div>
+ </section>
+ <section id="photo-view" hidden aria-label="Photos"><div id="chips"></div><div id="grid"></div></section>
+</main>
+<dialog id="gate" aria-labelledby="g-t"><form id="g-form"><h2 id="g-t">La Prospe through time</h2>
+ <p>Old maps of Prosperidad and Ciudad Jardín, from 1900 to today. The photo collection is private.</p>
+ <label for="pw">Photo password</label><input id="pw" type="password" autocomplete="current-password">
+ <label class="check"><input id="keep" type="checkbox" checked> Keep photos open on this device</label>
+ <p id="g-msg" role="alert"></p><button id="g-go" type="submit">Open photos</button><button id="g-skip" type="button">Skip, just the maps</button></form></dialog>
+<dialog id="viewer" aria-labelledby="v-title"><button id="v-close" aria-label="Close">×</button><div id="v-img"></div>
+ <div id="v-info"><p id="v-date"></p><h2 id="v-title"></h2><p id="v-meta"></p><div id="v-same"></div><div id="v-act"><button id="v-map">Show on map</button><a id="v-src" target="_blank" rel="noopener">Source</a><button id="v-prev" aria-label="Previous photo">‹</button><button id="v-next" aria-label="Next photo">›</button></div></div></dialog>
+<script src="vendor/leaflet.js"></script><script src="data.js"></script><script src="lock.js"></script><script src="app.js"></script>
+</body></html>

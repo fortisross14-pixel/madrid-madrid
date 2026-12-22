@@ -1,0 +1,6 @@
+# never commit unlocked photos, their list, or keys
+list.json
+*key.json
+ready/
+orig/
+__pycache__/
